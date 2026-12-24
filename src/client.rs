@@ -446,6 +446,11 @@ async fn write(mut sink: SplitSink<Socket, Message>, mut outgoing: mpsc::Unbound
     }
 }
 
+/// Where every connection is encrypted.
+pub(crate) fn is_eolas_cloud(host: &str) -> bool {
+    host == "eolas.cloud" || host.ends_with(".eolas.cloud")
+}
+
 /// Checks a workflow's URL. Accepts ws, wss, http and https.
 pub(crate) fn parse_url(text: &str) -> Result<Url> {
     let wrong = || Error::InvalidArgument("the URL must look like wss://api.eolas.cloud/api/wf-external/<public token>".into());
@@ -453,7 +458,7 @@ pub(crate) fn parse_url(text: &str) -> Result<Url> {
     let host = url.host_str().ok_or_else(wrong)?;
     let scheme = match url.scheme() {
         "https" | "wss" => "wss",
-        "http" | "ws" if host.ends_with(".eolas.cloud") => "wss", // Always encrypted.
+        "http" | "ws" if is_eolas_cloud(host) => "wss", // Always encrypted.
         "http" | "ws" => "ws",
         _ => return Err(wrong()),
     };
@@ -486,6 +491,7 @@ mod tests {
     fn reads_urls() {
         let url = parse_url("http://api.eolas.cloud/api/wf-external/a%2Fb+c/?x=1").unwrap();
         assert_eq!((url.as_str(), public_token(&url).as_str()), ("wss://api.eolas.cloud/api/wf-external/a%2Fb+c", "a/b+c"));
+        assert_eq!(parse_url("ws://eolas.cloud/api/wf-external/k").unwrap().scheme(), "wss");
         assert_eq!(parse_url("https://x.test:8443/e/api/wf-external/k").unwrap().as_str(), "wss://x.test:8443/e/api/wf-external/k");
         for wrong in ["", "x", "javascript:alert(1)", "https://eolas.cloud", "wss://api.eolas.cloud/api/wf-external/"] {
             assert!(parse_url(wrong).is_err(), "{wrong}");

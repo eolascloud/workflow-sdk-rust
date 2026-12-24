@@ -103,7 +103,37 @@ async fn checks_what_you_pass() {
     assert!(wrong(Client::new("https://eolas.cloud", "s")) && wrong(Client::new(url, "")) && wrong(Client::builder(url).build()));
     assert!(wrong(Client::builder(url).secret("s").origin("https://a.test\r\nX-Evil: 1").build()));
     assert!(matches!(Client::new(url, "s").unwrap().run([1, 2]).await, Err(Error::InvalidArgument(_))));
-    assert!(matches!(trigger_webhook("file:///etc/passwd", (), None).await, Err(Error::InvalidArgument(_))));
+    for url in ["file:///etc/PASSWORD", "ftp://x/PASSWORD", "https:///", "https://ho st/PASSWORD", "PASSWORD", "https://x:99999/PASSWORD"] {
+        let error = trigger_webhook(url, (), None).await.unwrap_err();
+        assert!(matches!(error, Error::InvalidArgument(_)), "{url}");
+        assert!(!format!("{error} {error:?}").contains("PASSWORD"), "{error}");
+    }
+}
+
+#[tokio::test]
+async fn odd_messages_do_no_harm() {
+    let client = eolas(|message, eolas| {
+        if message["type"] == "run" {
+            eolas.send(json!({ "type": "run_started", "run_id": 9 })).unwrap();
+            for odd in [json!(null), json!(-1), json!(1.5), json!(1u64 << 32), json!("x"), json!([]), json!({ "a": 1 })] {
+                eolas
+                    .send(json!({ "type": "node_event", "run_id": 9, "node_key": odd, "node_type": "tts", "stream": "audio",
+                    "sample_rate": odd, "seq": odd, "audio_format": odd, "payload_b64": odd }))
+                    .unwrap();
+            }
+            eolas.send(json!({ "type": "workflow_completed", "run_id": 9, "outputs": { "a": "fine" } })).unwrap();
+        }
+    })
+    .await;
+    let mut run = client.run(()).await.unwrap();
+    let mut heard = 0;
+    while let Some(event) = run.next().await {
+        if let Event::SpeechAudio { sample_rate, .. } = event {
+            assert_eq!(sample_rate, 22050);
+            heard += 1;
+        }
+    }
+    assert_eq!((heard, run.handle().result().await.unwrap().outputs["a"].as_str()), (7, "fine"));
 }
 
 #[test]

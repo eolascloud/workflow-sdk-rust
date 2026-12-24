@@ -219,7 +219,7 @@ impl Followed {
             "node_event" if message["stream"] == "audio" && message["node_type"] == "tts" => self.emit(Event::SpeechAudio {
                 node_key: key,
                 data: bytes_of(&message["payload_b64"]),
-                sample_rate: message["sample_rate"].as_u64().unwrap_or(22050) as u32,
+                sample_rate: crate::audio::sample_rate(&message, 22050),
                 format: message["audio_format"].as_str().unwrap_or("raw").to_owned(),
                 sequence: message["seq"].as_u64().unwrap_or_default(),
             }),

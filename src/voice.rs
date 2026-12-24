@@ -212,7 +212,7 @@ impl Call {
                 if message["audio_format"] == "mulaw" {
                     VoiceEvent::Audio { samples: audio::decode_mulaw16k(&data), sample_rate: 24000 }
                 } else {
-                    let sample_rate = message["sample_rate"].as_u64().unwrap_or(24000) as u32;
+                    let sample_rate = audio::sample_rate(message, 24000);
                     VoiceEvent::Audio { samples: audio::from_bytes(&data), sample_rate }
                 }
             }

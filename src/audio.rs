@@ -37,3 +37,9 @@ pub(crate) fn to_bytes(samples: &[i16]) -> Vec<u8> {
 pub(crate) fn from_bytes(bytes: &[u8]) -> Vec<i16> {
     bytes.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect()
 }
+
+/// The sample rate a message names, or `usual` when it can't be right.
+pub(crate) fn sample_rate(message: &serde_json::Value, usual: u32) -> u32 {
+    let rate = message["sample_rate"].as_u64().and_then(|rate| u32::try_from(rate).ok());
+    rate.filter(|rate| (4000..=192_000).contains(rate)).unwrap_or(usual)
+}

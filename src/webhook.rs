@@ -2,7 +2,9 @@ use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::Value;
+use url::Url;
 
+use crate::client::is_eolas_cloud;
 use crate::token::{hex, hmac, object, unix_time};
 use crate::{Error, Result};
 
@@ -22,12 +24,17 @@ pub struct WebhookReceipt {
 /// The webhook's URL is a password, and so is `signing_secret` (for "signed requests", Eolas
 /// format): keep both on your server.
 pub async fn trigger_webhook(url: &str, inputs: impl Serialize, signing_secret: Option<&str>) -> Result<WebhookReceipt> {
-    if !url.starts_with("https://") && !url.starts_with("http://") {
-        return Err(Error::InvalidArgument("the webhook URL must start with https://".into()));
+    // Never shows the URL: it is a password.
+    let wrong = || Error::InvalidArgument("the webhook URL must look like https://api.eolas.cloud/api/webhook/<token>".into());
+    let mut url = Url::parse(url.trim()).map_err(|_| wrong())?;
+    if !matches!(url.scheme(), "https" | "http") {
+        return Err(wrong());
+    }
+    if url.host_str().is_some_and(is_eolas_cloud) {
+        url.set_scheme("https").map_err(|()| wrong())?;
     }
     let body = object(inputs)?.to_string();
     let signature = signing_secret.map(|secret| sign_webhook_body(secret, body.as_bytes()));
-    let url = url.to_owned();
     let send = move || {
         let agent: ureq::Agent = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(15)))
@@ -36,7 +43,7 @@ pub async fn trigger_webhook(url: &str, inputs: impl Serialize, signing_secret: 
             .max_redirects_will_error(false)
             .build()
             .into();
-        let mut request = agent.post(&url).header("Content-Type", "application/json");
+        let mut request = agent.post(url.as_str()).header("Content-Type", "application/json");
         if let Some(signature) = signature {
             request = request.header("X-Eolas-Signature", signature);
         }

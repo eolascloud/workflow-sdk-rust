@@ -241,7 +241,7 @@ These messages are written for you. Don't show them to visitors.
 - **One client is enough.** Clone it freely: clones share one connection, and many runs can use it at the same time. It closes when the last clone and the last run are dropped, or with `close()`.
 - **Lost connections.** `run.next()` then returns `None` and `run.result()` fails with `ConnectionLost`. The next `client.run()` connects again by itself. A run can't be followed again from a new connection, so have the workflow save its result if you can't afford to lose it.
 - **If you list allowed origins** in the Workflow SDK node, pass yours with `Client::builder(url).origin("https://www.example.com")`.
-- **Treat outputs as untrusted.** An agent's text can contain whatever somebody asked it to write. Escape it before you put it in a page.
+- **Treat outputs as untrusted.** An agent's text can contain whatever somebody asked it to write. Escape it before you put it in a page. The same goes for the name of a file the workflow shows, so don't use it as a path.
 - **Limits:** about 60 new connections a minute from one IP address, and 4 MB for one message to Eolas, which is a recording or a set of files of about 3 MB. How many runs work at the same time depends on [your plan](https://eolas.cloud/docs/plans).
 
 ## Help

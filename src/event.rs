@@ -59,7 +59,7 @@ pub enum Event {
     FileShown {
         /// The File Preview step.
         node_key: String,
-        /// The file's name.
+        /// The name the workflow gave it. Don't use it as a path.
         filename: String,
         /// For instance `image/png`.
         mime_type: String,

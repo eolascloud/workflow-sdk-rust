@@ -1,3 +1,4 @@
+use std::fmt;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use aes_gcm::aead::{Aead, KeyInit, Payload};
@@ -28,7 +29,7 @@ pub fn create_access_token(public_token: &str, secret: &str, lifetime: Duration,
 }
 
 /// What one visitor's browser or app needs to start one run. See [`visitor_access`].
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Clone, PartialEq, Serialize)]
 pub struct VisitorAccess {
     /// Where to connect.
     pub url: String,
@@ -36,6 +37,13 @@ pub struct VisitorAccess {
     pub token: String,
     /// The inputs to start the run with. The visitor can't read or change them.
     pub inputs: Value,
+}
+
+impl fmt::Debug for VisitorAccess {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("VisitorAccess").field("url", &self.url).finish_non_exhaustive()
+        // Never the token.
+    }
 }
 
 /// Lets somebody you don't know start one run, with inputs you choose here. They can't read or
@@ -130,6 +138,7 @@ mod tests {
         let access = visitor_access(url, "secret", json!({"instructions": "PRIVATE"}), Duration::from_secs(300)).unwrap();
         let sealed = access.inputs["sealed"].as_str().unwrap();
         assert!(!STANDARD.decode(sealed).unwrap().windows(7).any(|w| w == b"PRIVATE"));
+        assert!(!format!("{access:?}").contains("once-"));
         assert_eq!(access.url, "wss://api.eolas.cloud/api/wf-external/public");
         assert!(access.token.contains(&format!(".once-{}.", hex(&Sha256::digest(sealed)))));
     }
